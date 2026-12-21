@@ -183,7 +183,6 @@
   h3 { margin: 26px 16px 7px; font-size: 13px; font-weight: 400; color: var(--label-2); }
   .group { background: var(--glass); border-radius: 10px; padding: 0 16px; }
   .group:first-of-type { margin-top: 10px; }
-  .foot { margin: 7px 16px 0; font-size: 13px; line-height: 1.4; color: var(--label-2); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 8px 0; font-size: 16px; }
   .row + .row { box-shadow: inset 0 .5px 0 var(--sep); }
   .row small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.3; color: var(--label-2); }
@@ -217,7 +216,7 @@
     <canvas id="screen" hidden></canvas>
     <svg id="cursor" viewBox="0 0 15 22" hidden><path d="M1.2 1.2v16.9l4.1-4 2.9 6.7 2.7-1.2-2.9-6.6h5.8z" fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>
     <i id="status" data-state="off" role="img" aria-label="Connecting"></i>
-    <div id="hint">Slide one finger to move the pointer, tap to click.<br>Two fingers scroll. Three fingers switch desktops.</div>
+    <div id="hint">Slide to move, tap to click</div>
     <div id="gear" role="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/></svg></div>
   </div>
   <div id="deck">
@@ -260,24 +259,23 @@
   <h3>Keyboard</h3>
   <div class="group">
     <div class="row"><span>Type with</span><div class="seg" id="kb-seg"><button type="button" data-v="pp">PhonePad</button><button type="button" data-v="phone" id="kb-seg-phone">iPhone</button></div></div>
-    <label class="row tgl"><span>Show what you type<small>Shows up when you type. Tap in it to move the cursor</small></span><input type="checkbox" id="s-preview"><i></i></label>
-    <label class="row tgl" id="row-autocorrect"><span>Autocorrect<small>Corrections and capitals from the phone keyboard</small></span><input type="checkbox" id="s-autocorrect"><i></i></label>
+    <label class="row tgl"><span>Show what you type<small>Tap it to move the cursor</small></span><input type="checkbox" id="s-preview"><i></i></label>
+    <label class="row tgl" id="row-autocorrect"><span>Autocorrect</span><input type="checkbox" id="s-autocorrect"><i></i></label>
   </div>
-  <p class="foot" id="kb-foot"></p>
 
   <h3>Trackpad</h3>
   <div class="group">
     <label class="row"><span>Pointer speed</span><input type="range" id="s-speed" min="0.4" max="2.5" step="0.05"></label>
     <label class="row"><span>Scroll speed</span><input type="range" id="s-scroll" min="0.4" max="2.5" step="0.05"></label>
-    <label class="row tgl"><span>Natural scrolling<small>Content follows your fingers</small></span><input type="checkbox" id="s-natural"><i></i></label>
-    <label class="row tgl"><span>Tap and drag<small>Tap, then touch again and slide. Off makes clicks faster</small></span><input type="checkbox" id="s-tapDrag"><i></i></label>
+    <label class="row tgl"><span>Natural scrolling</span><input type="checkbox" id="s-natural"><i></i></label>
+    <label class="row tgl"><span>Tap and drag<small>Off makes clicks faster</small></span><input type="checkbox" id="s-tapDrag"><i></i></label>
     <label class="row tgl" id="row-haptics"><span>Vibrate on tap</span><input type="checkbox" id="s-haptics"><i></i></label>
   </div>
 
   <h3>Laptop screen</h3>
   <div class="group">
-    <label class="row tgl"><span>Show laptop screen<small>A live picture behind the trackpad. Uses more data and battery</small></span><input type="checkbox" id="s-screen"><i></i></label>
-    <div class="row" id="row-zoom"><span>Zoom<small>Zoomed in follows the pointer</small></span>
+    <label class="row tgl"><span>Show laptop screen<small>Uses more battery</small></span><input type="checkbox" id="s-screen"><i></i></label>
+    <div class="row" id="row-zoom"><span>Zoom</span>
       <div class="seg" id="zoom-seg"><button type="button" data-z="1">Whole</button><button type="button" data-z="2">2×</button><button type="button" data-z="3">3×</button></div></div>
   </div>
 
@@ -296,22 +294,22 @@ const onApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platf
 const PHONE_KB = onApple ? 'iPhone' : 'Phone';
 
 const GUIDE = [
-  ['1 finger', 'move the pointer'],
-  ['Tap', 'click (tap twice to double-click)'],
-  ['Tap, touch again, slide', 'drag'],
+  ['1 finger', 'move'],
+  ['Tap', 'click'],
+  ['Tap twice, slide', 'drag'],
   ['2-finger tap', 'right-click'],
-  ['2 fingers', 'scroll, or pinch to zoom'],
+  ['2 fingers', 'scroll'],
+  ['Pinch', 'zoom'],
   ['3-finger tap', 'middle-click'],
   ['3 fingers ← →', 'switch desktop'],
-  ['3 fingers ↑ ↓', 'Task View, show desktop'],
+  ['3 fingers ↑ ↓', 'Task View, desktop'],
   ['4 fingers ← →', 'switch apps'],
-  ['ctrl alt ⊞ ⇧', 'tap for the next key, hold to lock'],
-  ['Hold ⌨', `switch to the ${PHONE_KB} keyboard and back`],
+  ['ctrl alt ⊞ ⇧', 'hold to lock'],
+  ['Hold ⌨', 'switch keyboard'],
 ];
 for (const id of ['#guide-start', '#guide-sheet'])
   $(id).innerHTML = GUIDE.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
 $('#kb-seg-phone').textContent = PHONE_KB;
-$('#kb-foot').textContent = `PhonePad keys act like real keys: hold one and it stays pressed, so you can walk with WASD in a game. Hold ⌨ to switch keyboards.`;
 
 /* ---------------- pairing key ---------------- */
 const qs = new URLSearchParams(location.search);
@@ -362,10 +360,7 @@ function setStatus(state, text) {
 function renderRoute() {
   const other = viaTailscale ? addrs.wifi : addrs.ts;
   $('#route-name').textContent = viaTailscale ? 'Tailscale' : 'Wi-Fi';
-  $('#route-note').textContent = viaTailscale
-    ? 'Works from anywhere, encrypted.'
-    : addrs.ts ? 'Same network only. Tailscale works from anywhere if the Tailscale app is on this phone.'
-               : 'Same network only. Turn on Tailscale on the PC to use it from anywhere.';
+  $('#route-note').textContent = viaTailscale ? 'Works from anywhere' : 'Same network only';
   const btn = $('#route-btn');
   btn.hidden = !other;
   btn.textContent = viaTailscale ? 'Use Wi-Fi' : 'Use Tailscale';
@@ -378,7 +373,7 @@ $('#route-btn').addEventListener('click', () => {
 });
 function connect() {
   clearTimeout(retryT);
-  if (!token) return setStatus('bad', 'Not paired. Scan the QR code on your PC.');
+  if (!token) return setStatus('bad', 'Scan the QR code on your PC');
   if (ws && ws.readyState <= 1) return;
   setStatus('off', tries ? 'Reconnecting…' : 'Connecting…');
   const sock = ws = new WebSocket(`ws://${location.host}/ws?k=${encodeURIComponent(token)}`);
@@ -402,7 +397,7 @@ function connect() {
   sock.onclose = e => {
     if (ws !== sock) return;
     live = false; ws = null; viewSent = '';
-    if (e.code === 4001) return setStatus('bad', 'Wrong pairing key. Scan the QR code on your PC again.');
+    if (e.code === 4001) return setStatus('bad', 'Wrong key, scan the QR code again');
     setStatus('off', 'Reconnecting…');
     retryT = setTimeout(connect, Math.min(3000, 250 * 2 ** tries++));
   };
@@ -1115,7 +1110,7 @@ const start = $('#start');
 if (!token) $('#start-msg').textContent = 'Scan the QR code on your PC to pair';
 if (switchedHere) {
   const note = $('#start-note');
-  note.textContent = `Now on ${viaTailscale ? 'Tailscale' : 'Wi-Fi'}. Add this page to your Home Screen to keep this link.`;
+  note.textContent = `Now on ${viaTailscale ? 'Tailscale' : 'Wi-Fi'}`;
   note.hidden = false;
 }
 start.addEventListener('click', () => { start.hidden = true; fit(); openKeyboard(); });
