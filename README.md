@@ -18,7 +18,7 @@
 - Typing box: see what you type, tap to move the cursor
 - Live view of the laptop screen (optional)
 - Wi-Fi or [Tailscale](https://tailscale.com)
-- One Python file, nothing to install
+- Plain Python, nothing to install
 
 ## Quick start
 
