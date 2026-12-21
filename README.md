@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT license">
 </p>
 
-<p align="center"><img src="assets/screens.png" alt="PhonePad on an iPhone" width="100%"></p>
+<p align="center"><img src="assets/screens.png" alt="PhonePad on an iPhone" width="640"></p>
 
 ## Features
 
@@ -34,7 +34,7 @@ Add the page to your Home Screen to open it like an app.
 | --- | --- |
 | 1 finger | Move the pointer |
 | Tap | Click |
-| Tap, then touch and slide | Drag |
+| Tap twice, slide | Drag |
 | 2-finger tap | Right-click |
 | 2 fingers | Scroll |
 | Pinch | Zoom |
