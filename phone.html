@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PhonePad">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
+<title>PhonePad</title>
+<style>
+  /* A glass trackpad above a full-width key deck, in iPhone keyboard colours. */
+  :root {
+    --page: #000;
+    --glass: #1c1c1e;          /* trackpad, settings groups */
+    --deck: #2a2a2c;           /* plate under the keys, edge to edge */
+    --k-char: #6c6c70;         /* letter keys */
+    --k-fn: #464649;           /* shift, delete, 123, return, the top key row */
+    --k-on: #f2f2f7;
+    --label: #fff;
+    --label-2: rgba(235,235,245,.6);
+    --label-3: rgba(235,235,245,.3);
+    --sep: rgba(84,84,88,.6);
+    --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body {
+    margin: 0; height: 100%; background: var(--page); color: var(--label); overflow: hidden;
+    overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-text-size-adjust: 100%;
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  }
+  body { position: fixed; inset: 0; }
+  button { font: inherit; color: inherit; }
+
+  #app {
+    position: fixed; left: 0; right: 0; top: 0; height: 100%;
+    display: flex; flex-direction: column; padding-top: max(6px, env(safe-area-inset-top));
+  }
+
+  /* ---- trackpad ---- */
+  #pad {
+    position: relative; flex: 1; min-height: 110px; overflow: hidden; touch-action: none;
+    margin: 0 max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+    border-radius: 9px; background: var(--glass);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  #pad > * { pointer-events: none; }
+  #pad > #gear { pointer-events: auto; }
+  #status {
+    position: absolute; top: 13px; left: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--orange);
+  }
+  #status[data-state="ok"] { background: var(--green); }
+  #status[data-state="bad"] { background: var(--red); }
+  #status[data-state="off"] { animation: waiting 1.4s ease-in-out infinite; }
+  @keyframes waiting { 50% { opacity: .3; } }
+  #gear {
+    position: absolute; top: 1px; right: 1px; width: 46px; height: 46px; display: grid; place-items: center;
+    color: var(--label-3);
+  }
+  #gear svg { width: 19px; height: 19px; }
+  #hint {
+    position: absolute; inset: 0; display: grid; place-content: center; padding: 0 32px; text-align: center;
+    color: var(--label-3); font-size: 13px; line-height: 1.65; transition: opacity .6s;
+  }
+  #hint.gone { opacity: 0; }
+  .finger {
+    position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; border-radius: 50%;
+    background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16);
+    opacity: 0; transition: opacity .12s; will-change: transform;
+  }
+  .ripple {
+    position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
+    background: rgba(255,255,255,.2); animation: ripple .35s ease-out forwards;
+  }
+  @keyframes ripple { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
+
+  /* optional: the laptop screen behind the trackpad */
+  #screen { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cursor {
+    position: absolute; left: 0; top: 0; width: 15px; height: 22px; will-change: transform;
+    filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.55));
+  }
+  #app.screen #hint { display: none; }
+  #app.screen #status { box-shadow: 0 0 0 2px rgba(0,0,0,.6); }
+  #app.screen #gear { color: #fff; }
+  #app.screen #gear svg { width: 32px; height: 32px; padding: 6.5px; border-radius: 50%; background: rgba(0,0,0,.55); }
+  #app.screen .finger { background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.75), 0 0 0 1px rgba(0,0,0,.25); }
+
+  /* ---- key deck: top key row + PhonePad keyboard ---- */
+  #deck {
+    position: relative; margin-top: 6px; background: var(--deck); box-shadow: 0 -1px 0 rgba(255,255,255,.05);
+    padding: 6px max(3px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(3px, env(safe-area-inset-left));
+  }
+  #app.kb #deck { padding-bottom: 6px; }
+  #bar { position: relative; display: flex; gap: 5px; touch-action: none; }
+  .key {
+    flex: 1 1 0; min-width: 0; height: 38px; border-radius: 6px; background: var(--k-fn); color: var(--label);
+    display: flex; align-items: center; justify-content: center; position: relative;
+    font-size: 14px; box-shadow: 0 1px 0 rgba(0,0,0,.45);
+  }
+  .key svg { width: 18px; height: 18px; }
+  .key.down { background: var(--k-char); }
+  .key.on { background: var(--k-on); color: #000; }
+  .key.lock::after {
+    content: ''; position: absolute; left: 32%; right: 32%; bottom: 5px; height: 2px; border-radius: 1px; background: currentColor;
+  }
+  .key[data-act="kb"] { color: var(--label-2); }
+  .key[data-act="kb"].active { color: var(--blue); }
+  .key[data-act="kb"].armed { background: var(--k-char); color: #fff; }
+  .gap { flex: 0 0 2px; }
+  #kb {
+    position: absolute; left: 50%; bottom: 0; width: 1px; height: 24px; padding: 0; border: 0; margin: 0;
+    opacity: 0; font-size: 16px; color: transparent; background: transparent; caret-color: transparent;
+    pointer-events: none;
+  }
+
+  /* what you typed, with the cursor: tap in it to move the cursor on the PC */
+  #tb {
+    display: none; position: absolute; z-index: 3; height: 38px; padding: 0 11px;
+    left: calc(max(6px, env(safe-area-inset-left)) + 6px); right: calc(max(6px, env(safe-area-inset-right)) + 6px);
+    bottom: calc(100% + 12px);   /* floats over the bottom of the trackpad, so nothing jumps */
+    border-radius: 6px; background: #2c2c2e;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 4px 14px rgba(0,0,0,.45);
+    align-items: center; touch-action: none; font-size: 17px;
+  }
+  #app.typing.preview.has-text #tb { display: flex; animation: tb-in .14s ease-out; }
+  @keyframes tb-in { from { opacity: 0; transform: translateY(4px); } }
+  #tb-text { position: relative; flex: 1; min-width: 0; height: 100%; overflow: hidden; white-space: pre; line-height: 38px; }
+  #tb-text.scrolled { -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px); mask-image: linear-gradient(90deg, transparent, #000 18px); }
+  #tb-str { padding-right: 26px; }
+  #tb-caret { position: absolute; left: 0; top: 9px; width: 2px; height: 20px; margin-left: -1px; border-radius: 1px; background: var(--blue); }
+  #tb-caret.blink { animation: blink 1.05s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #pk { position: relative; display: flex; flex-direction: column; gap: 11px; padding-top: 11px; touch-action: none; }
+  .pk-row { display: flex; gap: 6px; height: 43px; }
+  .pk-key {
+    min-width: 0; border-radius: 6px; background: var(--k-char); color: var(--label);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 23px; line-height: 1; box-shadow: 0 1px 0 rgba(0,0,0,.5);
+  }
+  .pk-key.fn { background: var(--k-fn); font-size: 16px; }
+  .pk-key.fn.down { background: var(--k-char); }
+  .pk-key.space { font-size: 16px; }
+  .pk-key.space.down { background: var(--k-fn); }
+  .pk-key.on { background: var(--k-on); color: #000; }
+  .pk-key svg { width: 23px; height: 23px; }
+  .shift-glyph path { fill: none; }
+  .pk-key.on .shift-glyph path { fill: currentColor; }
+  .shift-glyph rect { display: none; }
+  .pk-key.lock .shift-glyph rect { display: inline; }
+  .balloon { position: absolute; z-index: 5; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(0,0,0,.55)); }
+  .balloon i { position: absolute; border-radius: 0 0 6px 6px; background: var(--k-char); }
+  .balloon b {
+    position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center;
+    border-radius: 9px; background: var(--k-char); font-size: 34px; font-weight: 400;
+  }
+
+  /* ---- start screen ---- */
+  .overlay { position: fixed; inset: 0; z-index: 10; background: var(--page); }
+  #start { display: grid; place-items: center; padding: 28px; }
+  #start .inner { width: 100%; max-width: 340px; }
+  #start h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: .2px; }
+  #start-msg { margin: 4px 0 30px; font-size: 17px; color: var(--label-2); }
+  #start-note { margin: -18px 0 28px; font-size: 14px; color: var(--label-2); }
+  .guide { display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; font-size: 14px; color: var(--label-2); }
+  .guide b { color: var(--label); font-weight: 500; white-space: nowrap; }
+
+  /* ---- settings: grouped like the iPhone's own Settings ---- */
+  #sheet {
+    overflow-y: auto; touch-action: pan-y;
+    padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; height: 52px; }
+  .sheet-head h2 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: .2px; }
+  #done { border: 0; background: none; color: var(--blue); font-size: 17px; font-weight: 600; padding: 12px 2px 12px 18px; }
+  h3 { margin: 26px 16px 7px; font-size: 13px; font-weight: 400; color: var(--label-2); }
+  .group { background: var(--glass); border-radius: 10px; padding: 0 16px; }
+  .group:first-of-type { margin-top: 10px; }
+  .foot { margin: 7px 16px 0; font-size: 13px; line-height: 1.4; color: var(--label-2); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 8px 0; font-size: 16px; }
+  .row + .row { box-shadow: inset 0 .5px 0 var(--sep); }
+  .row small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.3; color: var(--label-2); }
+  .row input[type=range] { width: 48%; accent-color: var(--blue); }
+  .pc { display: flex; align-items: center; gap: 11px; }
+  .pc .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--orange); }
+  #conn[data-state="ok"] .dot { background: var(--green); }
+  #conn[data-state="bad"] .dot { background: var(--red); }
+  .pc b { display: block; font-size: 17px; font-weight: 600; }
+  .link { flex: none; border: 0; background: none; color: var(--blue); font-size: 16px; padding: 8px 0 8px 12px; }
+  .tgl input { position: absolute; opacity: 0; pointer-events: none; }
+  .tgl i { flex: none; width: 51px; height: 31px; border-radius: 16px; background: rgba(120,120,128,.32); position: relative; transition: background .2s; }
+  .tgl i::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+    box-shadow: 0 2px 5px rgba(0,0,0,.3); transition: transform .2s;
+  }
+  .tgl input:checked + i { background: var(--green); }
+  .tgl input:checked + i::after { transform: translateX(20px); }
+  .tgl input:focus-visible + i { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .seg { flex: none; display: flex; padding: 2px; border-radius: 9px; background: rgba(118,118,128,.24); }
+  .seg button { border: 0; border-radius: 7px; padding: 6px 12px; background: none; font-size: 13px; font-weight: 500; }
+  .seg button.on { background: #636366; font-weight: 600; }
+  #sheet .guide { background: var(--glass); border-radius: 10px; padding: 13px 16px; }
+  @media (prefers-reduced-motion: reduce) { #status, .ripple, #tb, #tb-caret { animation: none !important; } }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="pad">
+    <canvas id="screen" hidden></canvas>
+    <svg id="cursor" viewBox="0 0 15 22" hidden><path d="M1.2 1.2v16.9l4.1-4 2.9 6.7 2.7-1.2-2.9-6.6h5.8z" fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>
+    <i id="status" data-state="off" role="img" aria-label="Connecting"></i>
+    <div id="hint">Slide one finger to move the pointer, tap to click.<br>Two fingers scroll. Three fingers switch desktops.</div>
+    <div id="gear" role="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/></svg></div>
+  </div>
+  <div id="deck">
+    <div id="tb" role="textbox" aria-label="What you typed. Tap to move the cursor"><div id="tb-text"><span id="tb-str"></span><i id="tb-caret"></i></div></div>
+    <div id="bar">
+      <div class="key" data-act="kb" aria-label="Keyboard: tap to show or hide, hold to switch"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><g fill="currentColor"><rect x="5.5" y="9" width="2.2" height="2.2" rx=".5"/><rect x="9" y="9" width="2.2" height="2.2" rx=".5"/><rect x="12.6" y="9" width="2.2" height="2.2" rx=".5"/><rect x="16.2" y="9" width="2.2" height="2.2" rx=".5"/><rect x="7.5" y="13" width="9" height="2.2" rx=".7"/></g></svg></div>
+      <div class="key" data-key="esc">esc</div>
+      <div class="key" data-key="tab">tab</div>
+      <div class="key" data-mod="ctrl">ctrl</div>
+      <div class="key" data-mod="alt">alt</div>
+      <div class="key" data-mod="win" aria-label="Windows key"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.5 4.5h7v7h-7zM12.5 4.5h7v7h-7zM4.5 12.5h7v7h-7zM12.5 12.5h7v7h-7z"/></svg></div>
+      <div class="key" data-mod="shift" aria-label="Shift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 4.5 4.5 12.5H9v7h6v-7h4.5z"/></svg></div>
+      <div class="gap"></div>
+      <div class="key" data-key="left" aria-label="Left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5 9 12l5.5 5.5"/></svg></div>
+      <div class="key" data-key="up" aria-label="Up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14.5 12 9l5.5 5.5"/></svg></div>
+      <div class="key" data-key="down" aria-label="Down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></div>
+      <div class="key" data-key="right" aria-label="Right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6.5 15 12l-5.5 5.5"/></svg></div>
+      <input id="kb" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter" aria-label="Keyboard input">
+    </div>
+    <div id="pk" hidden></div>
+  </div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="inner">
+    <h1>PhonePad</h1>
+    <p id="start-msg">Tap anywhere to start</p>
+    <p id="start-note" hidden></p>
+    <div class="guide" id="guide-start"></div>
+  </div>
+</div>
+
+<div id="sheet" class="overlay" hidden>
+  <div class="sheet-head"><h2>Settings</h2><button id="done" type="button">Done</button></div>
+  <div class="group">
+    <div class="row" id="conn" data-state="off"><span class="pc"><i class="dot"></i><span><b id="pc-name">Your PC</b><small id="conn-text">Connecting…</small></span></span></div>
+    <div class="row"><span><span id="route-name">Wi-Fi</span><small id="route-note"></small></span><button id="route-btn" class="link" type="button" hidden></button></div>
+  </div>
+
+  <h3>Keyboard</h3>
+  <div class="group">
+    <div class="row"><span>Type with</span><div class="seg" id="kb-seg"><button type="button" data-v="pp">PhonePad</button><button type="button" data-v="phone" id="kb-seg-phone">iPhone</button></div></div>
+    <label class="row tgl"><span>Show what you type<small>Shows up when you type. Tap in it to move the cursor</small></span><input type="checkbox" id="s-preview"><i></i></label>
+    <label class="row tgl" id="row-autocorrect"><span>Autocorrect<small>Corrections and capitals from the phone keyboard</small></span><input type="checkbox" id="s-autocorrect"><i></i></label>
+  </div>
+  <p class="foot" id="kb-foot"></p>
+
+  <h3>Trackpad</h3>
+  <div class="group">
+    <label class="row"><span>Pointer speed</span><input type="range" id="s-speed" min="0.4" max="2.5" step="0.05"></label>
+    <label class="row"><span>Scroll speed</span><input type="range" id="s-scroll" min="0.4" max="2.5" step="0.05"></label>
+    <label class="row tgl"><span>Natural scrolling<small>Content follows your fingers</small></span><input type="checkbox" id="s-natural"><i></i></label>
+    <label class="row tgl"><span>Tap and drag<small>Tap, then touch again and slide. Off makes clicks faster</small></span><input type="checkbox" id="s-tapDrag"><i></i></label>
+    <label class="row tgl" id="row-haptics"><span>Vibrate on tap</span><input type="checkbox" id="s-haptics"><i></i></label>
+  </div>
+
+  <h3>Laptop screen</h3>
+  <div class="group">
+    <label class="row tgl"><span>Show laptop screen<small>A live picture behind the trackpad. Uses more data and battery</small></span><input type="checkbox" id="s-screen"><i></i></label>
+    <div class="row" id="row-zoom"><span>Zoom<small>Zoomed in follows the pointer</small></span>
+      <div class="seg" id="zoom-seg"><button type="button" data-z="1">Whole</button><button type="button" data-z="2">2×</button><button type="button" data-z="3">3×</button></div></div>
+  </div>
+
+  <h3>Gestures</h3>
+  <div class="guide" id="guide-sheet"></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const app = $('#app'), pad = $('#pad'), bar = $('#bar'), kb = $('#kb'), pk = $('#pk');
+const r2 = v => Math.round(v * 100) / 100;
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const onApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const PHONE_KB = onApple ? 'iPhone' : 'Phone';
+
+const GUIDE = [
+  ['1 finger', 'move the pointer'],
+  ['Tap', 'click (tap twice to double-click)'],
+  ['Tap, touch again, slide', 'drag'],
+  ['2-finger tap', 'right-click'],
+  ['2 fingers', 'scroll, or pinch to zoom'],
+  ['3-finger tap', 'middle-click'],
+  ['3 fingers ← →', 'switch desktop'],
+  ['3 fingers ↑ ↓', 'Task View, show desktop'],
+  ['4 fingers ← →', 'switch apps'],
+  ['ctrl alt ⊞ ⇧', 'tap for the next key, hold to lock'],
+  ['Hold ⌨', `switch to the ${PHONE_KB} keyboard and back`],
+];
+for (const id of ['#guide-start', '#guide-sheet'])
+  $(id).innerHTML = GUIDE.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('');
+$('#kb-seg-phone').textContent = PHONE_KB;
+$('#kb-foot').textContent = `PhonePad keys act like real keys: hold one and it stays pressed, so you can walk with WASD in a game. Hold ⌨ to switch keyboards.`;
+
+/* ---------------- pairing key ---------------- */
+const qs = new URLSearchParams(location.search);
+const token = qs.get('k') || localStorage.getItem('pp-key') || '';
+if (qs.get('k')) localStorage.setItem('pp-key', token);
+if (token) {
+  const l = document.createElement('link');
+  l.rel = 'manifest'; l.href = '/manifest.json?k=' + encodeURIComponent(token);
+  document.head.appendChild(l);
+}
+
+/* ---------------- settings ---------------- */
+const DEF = { speed: 1, scroll: 1, natural: true, tapDrag: true, haptics: true, autocorrect: false,
+              screen: false, zoom: 1, keyboard: 'pp', preview: true };
+let S;
+try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('pp-settings') || '{}')); }
+catch (_) { S = Object.assign({}, DEF); }
+const saveSettings = () => localStorage.setItem('pp-settings', JSON.stringify(S));
+// Switching between Wi-Fi and Tailscale opens another address, which has its own storage:
+// the settings travel along in the link and are saved here.
+let switchedHere = false;
+if (location.hash.startsWith('#s=')) {
+  try {
+    const carried = JSON.parse(decodeURIComponent(location.hash.slice(3)));
+    for (const k in DEF) if (k in carried) S[k] = carried[k];
+    saveSettings(); switchedHere = true;
+  } catch (_) {}
+  history.replaceState(null, '', location.pathname + location.search);
+}
+const canVibrate = typeof navigator.vibrate === 'function';
+if (!canVibrate) $('#row-haptics').hidden = true;
+function buzz(ms) { if (S.haptics && canVibrate) { try { navigator.vibrate(ms); } catch (_) {} } }
+
+/* ---------------- connection ---------------- */
+let ws = null, live = false, tries = 0, retryT = 0, host = '', rtt = 0;
+const addrs = { wifi: null, ts: null };   // the PC tells us where else it can be reached
+const viaTailscale = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(location.hostname) || location.hostname.endsWith('.ts.net');
+function setStatus(state, text) {
+  const dot = $('#status');
+  dot.dataset.state = state;
+  dot.setAttribute('aria-label', state === 'ok' ? 'Connected' : text);
+  $('#conn').dataset.state = state;
+  $('#pc-name').textContent = host || 'Your PC';
+  const ms = rtt ? (rtt < 1 ? 'under 1 ms' : `${Math.round(rtt)} ms`) : '';
+  $('#conn-text').textContent = state === 'ok'
+    ? `Connected over ${viaTailscale ? 'Tailscale' : 'Wi-Fi'}${ms ? ', ' + ms : ''}` : text;
+}
+function renderRoute() {
+  const other = viaTailscale ? addrs.wifi : addrs.ts;
+  $('#route-name').textContent = viaTailscale ? 'Tailscale' : 'Wi-Fi';
+  $('#route-note').textContent = viaTailscale
+    ? 'Works from anywhere, encrypted.'
+    : addrs.ts ? 'Same network only. Tailscale works from anywhere if the Tailscale app is on this phone.'
+               : 'Same network only. Turn on Tailscale on the PC to use it from anywhere.';
+  const btn = $('#route-btn');
+  btn.hidden = !other;
+  btn.textContent = viaTailscale ? 'Use Wi-Fi' : 'Use Tailscale';
+}
+$('#route-btn').addEventListener('click', () => {
+  const base = viaTailscale ? addrs.wifi : addrs.ts;
+  if (!base) return;
+  send({ t: 'r' });
+  location.href = `${base}/?k=${encodeURIComponent(token)}#s=${encodeURIComponent(JSON.stringify(S))}`;
+});
+function connect() {
+  clearTimeout(retryT);
+  if (!token) return setStatus('bad', 'Not paired. Scan the QR code on your PC.');
+  if (ws && ws.readyState <= 1) return;
+  setStatus('off', tries ? 'Reconnecting…' : 'Connecting…');
+  const sock = ws = new WebSocket(`ws://${location.host}/ws?k=${encodeURIComponent(token)}`);
+  sock.binaryType = 'arraybuffer';
+  sock.onopen = () => {
+    if (ws !== sock) return;
+    live = true; tries = 0; setStatus('ok', host); ping();
+    viewSent = VIEW_OFF; updateView();
+  };
+  sock.onmessage = e => {
+    if (typeof e.data !== 'string') { onFrame(e.data); return; }   // a picture of the screen
+    let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+    if (m.t === 'cur') { curX = m.x; curY = m.y; drawCursor(); }
+    else if (m.t === 'hi') {
+      host = m.name || ''; addrs.wifi = m.wifi || null; addrs.ts = m.ts || null;
+      if (Array.isArray(m.rep) && m.rep.length === 2) REP = m.rep.map(Number);
+      setStatus('ok', host); renderRoute();
+    }
+    else if (m.t === 'p' && typeof m.i === 'number') { rtt = Math.max(0, performance.now() - m.i); setStatus('ok', host); }
+  };
+  sock.onclose = e => {
+    if (ws !== sock) return;
+    live = false; ws = null; viewSent = '';
+    if (e.code === 4001) return setStatus('bad', 'Wrong pairing key. Scan the QR code on your PC again.');
+    setStatus('off', 'Reconnecting…');
+    retryT = setTimeout(connect, Math.min(3000, 250 * 2 ** tries++));
+  };
+}
+function send(o) { if (live && ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function ping() { send({ t: 'p', i: r2(performance.now()) }); }
+setInterval(ping, 2000);
+
+// Pointer and scroll deltas merge while the network is busy, so nothing queues up and lags.
+let mvx = 0, mvy = 0, scx = 0, scy = 0;
+const busy = () => !live || !ws || ws.bufferedAmount > 1024;
+function sendMove(x, y) {
+  if (!live) { mvx = mvy = 0; return; }
+  mvx += x; mvy += y;
+  if (busy()) return;
+  send({ t: 'm', x: r2(mvx), y: r2(mvy) }); mvx = mvy = 0;
+}
+function sendScroll(x, y) {
+  if (!live) { scx = scy = 0; return; }
+  scx += x; scy += y;
+  if (busy()) return;
+  send({ t: 's', x: r2(scx), y: r2(scy) }); scx = scy = 0;
+}
+
+/* ---------------- laptop screen behind the trackpad (optional) ---------------- */
+// Frames arrive only when the screen changed and the last one was drawn.
+// The pointer is drawn here from its own position updates, so it moves smoothly.
+const screenCv = $('#screen'), cursorEl = $('#cursor'), sctx = screenCv.getContext('2d');
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+const VIEW_OFF = JSON.stringify({ t: 'v', on: false });
+let frame = null, curX = null, curY = null, viewSent = '', viewT = 0;
+function updateView() {
+  app.classList.toggle('screen', !!S.screen);
+  screenCv.hidden = !S.screen;
+  if (!S.screen) { frame = null; cursorEl.hidden = true; sctx.clearRect(0, 0, screenCv.width, screenCv.height); }
+  if (!live) return;
+  const on = S.screen && !document.hidden;
+  const msg = on ? JSON.stringify({ t: 'v', on: true, w: Math.round(pad.clientWidth * DPR), h: Math.round(pad.clientHeight * DPR), z: S.zoom })
+                 : VIEW_OFF;
+  if (msg !== viewSent) { viewSent = msg; ws.send(msg); }
+}
+function updateViewSoon() { clearTimeout(viewT); viewT = setTimeout(updateView, 150); }
+function decodeImage(blob) {
+  if (window.createImageBitmap) return createImageBitmap(blob);
+  return new Promise((ok, fail) => {
+    const url = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); ok(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); fail(); };
+    im.src = url;
+  });
+}
+async function onFrame(buf) {
+  if (!S.screen || buf.byteLength < 4) return;
+  const n = new DataView(buf).getUint32(0);
+  let head, img;
+  try {
+    head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+    img = await decodeImage(new Blob([new Uint8Array(buf, 4 + n)], { type: 'image/jpeg' }));
+  } catch (_) { send({ t: 'va' }); return; }
+  if (S.screen) drawFrame(img, head);
+  if (img.close) img.close();
+  send({ t: 'va' });   // ready for the next one
+  updateView();        // sends nothing unless the trackpad size changed since we last said
+}
+function drawFrame(img, head) {
+  const W = pad.clientWidth, H = pad.clientHeight;
+  const cw = Math.round(W * DPR), ch = Math.round(H * DPR);
+  if (screenCv.width !== cw || screenCv.height !== ch) { screenCv.width = cw; screenCv.height = ch; }
+  const s = Math.min(W / head.w, H / head.h);            // screen pixels -> trackpad pixels
+  const dw = head.w * s, dh = head.h * s, dx = (W - dw) / 2, dy = (H - dh) / 2;
+  sctx.clearRect(0, 0, cw, ch);
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(img, dx * DPR, dy * DPR, dw * DPR, dh * DPR);
+  frame = { x: head.x, y: head.y, w: head.w, h: head.h, dx, dy, s };
+  drawCursor();
+}
+function drawCursor() {
+  if (!frame || curX === null) { cursorEl.hidden = true; return; }
+  const inside = curX >= frame.x && curX < frame.x + frame.w && curY >= frame.y && curY < frame.y + frame.h;
+  cursorEl.hidden = !inside;
+  if (inside) cursorEl.style.transform = `translate(${frame.dx + (curX - frame.x) * frame.s}px,${frame.dy + (curY - frame.y) * frame.s}px)`;
+}
+
+/* ---------------- visuals ---------------- */
+let padRect = pad.getBoundingClientRect();
+const dots = Array.from({ length: 5 }, () => { const d = document.createElement('i'); d.className = 'finger'; pad.appendChild(d); return d; });
+function drawDots() {
+  let i = 0;
+  for (const f of fingers.values()) {
+    if (i >= dots.length) break;
+    const d = dots[i++];
+    d.style.transform = `translate(${f.x - padRect.left}px,${f.y - padRect.top}px)`;
+    d.style.opacity = 1;
+  }
+  for (; i < dots.length; i++) dots[i].style.opacity = 0;
+}
+function ripple(x, y) {
+  const r = document.createElement('i');
+  r.className = 'ripple';
+  r.style.left = (x - padRect.left) + 'px'; r.style.top = (y - padRect.top) + 'px';
+  pad.appendChild(r); setTimeout(() => r.remove(), 400);
+}
+let hintCount = +localStorage.getItem('pp-hint') || 0;
+if (hintCount >= 6) $('#hint').classList.add('gone');
+function gestureDone() {
+  if (hintCount >= 6) return;
+  localStorage.setItem('pp-hint', ++hintCount);
+  if (hintCount >= 6) $('#hint').classList.add('gone');
+}
+
+/* ---------------- modifier keys ---------------- */
+// 0 = off, 1 = on for the next key/click only, 2 = locked. On the PC the key is really held down.
+const mods = { ctrl: 0, alt: 0, win: 0, shift: 0 };
+const fingerMods = new Set();   // modifiers a finger is holding down on the PhonePad keyboard right now
+const modEls = {};
+bar.querySelectorAll('[data-mod]').forEach(el => { modEls[el.dataset.mod] = el; });
+function renderMods() {
+  for (const m in mods) { modEls[m].classList.toggle('on', mods[m] > 0); modEls[m].classList.toggle('lock', mods[m] === 2); }
+  renderPK();
+}
+function setMod(m, v) {
+  if (!mods[m] && v) send({ t: 'kd', k: m });
+  else if (mods[m] && !v) send({ t: 'ku', k: m });
+  mods[m] = v; renderMods();
+}
+function consumeMods() { for (const m in mods) if (mods[m] === 1 && !fingerMods.has(m)) setMod(m, 0); }
+
+/* ---------------- trackpad gestures ---------------- */
+const TAP_MS = 280, TAP_MS_MULTI = 350, SLOP = 10, DRAG_WINDOW = 200;
+const fingers = new Map();
+let g = null;                 // the gesture in progress
+let held = false, heldT = 0;  // left button held after a tap, waiting to see if a drag follows
+
+function centroid() {
+  let x = 0, y = 0;
+  for (const f of fingers.values()) { x += f.x; y += f.y; }
+  const n = fingers.size || 1;
+  return { x: x / n, y: y / n };
+}
+function spreadOf(c) {
+  let s = 0;
+  for (const f of fingers.values()) s += Math.hypot(f.x - c.x, f.y - c.y);
+  return s / (fingers.size || 1);
+}
+function rebase(t) {  // finger count changed: measure from here so nothing jumps
+  const c = centroid();
+  g.cx = g.ax = c.x; g.cy = g.ay = c.y; g.t = t; g.sp = g.sp0 = spreadOf(c); g.v = 0;
+}
+
+pad.addEventListener('touchstart', e => {
+  e.preventDefault();
+  stopInertia();
+  padRect = pad.getBoundingClientRect();
+  for (const t of e.changedTouches) fingers.set(t.identifier, { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY });
+  if (!g) {
+    g = { t0: e.timeStamp, max: 0, moved: 0, mode: '', cont: false, fired: false, svx: 0, svy: 0, lastScroll: 0 };
+    if (held) { clearTimeout(heldT); g.cont = true; }  // touched again right after a tap: maybe a drag
+  }
+  g.max = Math.max(g.max, fingers.size);
+  if (fingers.size > 1 && g.cont) { g.cont = false; releaseTapHold(); }
+  rebase(e.timeStamp);
+  drawDots();
+}, { passive: false });
+
+pad.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (!g) return;
+  for (const t of e.changedTouches) {
+    const f = fingers.get(t.identifier);
+    if (!f) continue;
+    f.x = t.clientX; f.y = t.clientY;
+    const d = Math.hypot(f.x - f.sx, f.y - f.sy);
+    if (d > g.moved) g.moved = d;
+  }
+  const n = fingers.size, c = centroid();
+  const dx = c.x - g.cx, dy = c.y - g.cy, dt = e.timeStamp - g.t;
+  g.cx = c.x; g.cy = c.y; g.t = e.timeStamp;
+  drawDots();
+  if (n !== g.max) return;  // fingers are lifting: ignore what is left
+  if (n === 1) { if (dx || dy) pointer(dx, dy, dt); }
+  else if (n === 2) twoFingers(c, dx, dy, dt);
+  else if (n === 3) threeFingers(c);
+  else fourFingers(c);
+}, { passive: false });
+
+function endTouches(e) {
+  e.preventDefault();
+  for (const t of e.changedTouches) fingers.delete(t.identifier);
+  if (!g) return;
+  if (fingers.size) { rebase(e.timeStamp); drawDots(); return; }
+  const G = g; g = null; drawDots();
+  const tap = !G.mode && G.moved < SLOP && e.type !== 'touchcancel' &&
+              e.timeStamp - G.t0 < (G.max > 1 ? TAP_MS_MULTI : TAP_MS);
+  if (G.max === 1) {
+    if (G.cont) releaseTapHold();        // end of a drag, or of the first click of a double-click
+    if (tap) tapClick(G);
+  } else if (tap && G.max <= 3) {
+    send({ t: 'cl', b: G.max === 2 ? 'r' : 'm' }); tbClear();
+    ripple(G.cx, G.cy); buzz(8); consumeMods();
+  }
+  if (G.mode === 'switch') { send({ t: 'ku', k: 'alt' }); if (mods.alt) { mods.alt = 0; renderMods(); } }
+  if (G.mode === 'scroll' && e.timeStamp - G.lastScroll < 80 && Math.hypot(G.svx, G.svy) > 0.5 &&
+      !mods.ctrl && !mods.shift) startInertia(G.svx, G.svy);
+  if (G.mode) consumeMods();
+  gestureDone();
+}
+pad.addEventListener('touchend', endTouches, { passive: false });
+pad.addEventListener('touchcancel', endTouches, { passive: false });
+
+function tapClick(G) {
+  ripple(G.cx, G.cy); buzz(8); tbClear();
+  if (!S.tapDrag) { send({ t: 'cl', b: 'l' }); consumeMods(); return; }
+  // Press now, release a moment later unless the finger comes back to drag.
+  send({ t: 'b', b: 'l', d: 1 }); held = true;
+  heldT = setTimeout(releaseTapHold, DRAG_WINDOW);
+}
+function releaseTapHold() {
+  clearTimeout(heldT);
+  if (!held) return;
+  held = false; send({ t: 'b', b: 'l', d: 0 }); consumeMods();
+}
+
+function pointer(dx, dy, dt) {
+  const v = Math.hypot(dx, dy) / Math.max(dt, 4);                // finger speed, px per ms
+  g.v = g.v ? g.v * 0.55 + v * 0.45 : v;
+  const gain = S.speed * Math.min(7, 1.3 + 2.8 * Math.max(0, g.v - 0.05));  // slow = precise, fast = far
+  sendMove(dx * gain, dy * gain);
+}
+
+function twoFingers(c, dx, dy, dt) {
+  const sp = spreadOf(c), prev = g.sp; g.sp = sp;
+  if (!g.mode) {
+    const pan = Math.hypot(c.x - g.ax, c.y - g.ay), pinch = Math.abs(sp - g.sp0);
+    if (pan < 8 && pinch < 8) return;
+    g.mode = pinch > pan ? 'pinch' : 'scroll'; g.z = 0;
+    return;
+  }
+  if (g.mode === 'scroll') {
+    if (Math.abs(dy) > 2 * Math.abs(dx)) dx = 0; else if (Math.abs(dx) > 2 * Math.abs(dy)) dy = 0;
+    const k = 1.8 * S.scroll * (S.natural ? 1 : -1);
+    const h = -dx * k, v = dy * k;                               // wheel units (120 = one notch)
+    sendScroll(h, v);
+    const a = 0.4, inv = 1 / Math.max(dt, 4);
+    g.svx = g.svx * (1 - a) + h * inv * a; g.svy = g.svy * (1 - a) + v * inv * a; g.lastScroll = g.t;
+  } else {
+    g.z += Math.log(sp / Math.max(prev, 1));
+    while (g.z > 0.18) { send({ t: 'z', n: 1 }); g.z -= 0.18; buzz(4); }
+    while (g.z < -0.18) { send({ t: 'z', n: -1 }); g.z += 0.18; buzz(4); }
+  }
+}
+
+function action(keys) { send({ t: 'c', k: keys }); buzz(12); tbClear(); }
+function verticalSwipe(dy) { action(dy < 0 ? ['win', 'tab'] : ['win', 'd']); }  // up: Task View, down: desktop
+
+function threeFingers(c) {
+  if (g.fired) return;
+  const dx = c.x - g.ax, dy = c.y - g.ay;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 40) return;
+  g.fired = true; g.mode = 'swipe';
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    action(['ctrl', 'win', dx < 0 ? 'right' : 'left']);  // swipe left: next desktop, right: previous
+  } else verticalSwipe(dy);
+}
+
+function fourFingers(c) {
+  const dx = c.x - g.ax, dy = c.y - g.ay;
+  if (g.mode === 'switch') {             // Alt stays down while the fingers move through the apps
+    const STEP = 60;
+    while (c.x - g.sw > STEP) { send({ t: 'k', k: 'tab' }); g.sw += STEP; buzz(5); }
+    while (c.x - g.sw < -STEP) { send({ t: 'c', k: ['shift', 'tab'] }); g.sw -= STEP; buzz(5); }
+    return;
+  }
+  if (g.fired) return;
+  if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) { g.fired = true; g.mode = 'swipe'; verticalSwipe(dy); return; }
+  if (Math.abs(dx) < 40) return;
+  g.mode = 'switch'; g.sw = c.x; tbClear();
+  send({ t: 'kd', k: 'alt' }); send({ t: 'k', k: 'tab' });
+  buzz(10);
+}
+
+/* scroll momentum after a flick */
+let inertiaF = 0;
+function startInertia(vx, vy) {
+  let last = performance.now();
+  const step = now => {
+    const dt = Math.min(50, now - last); last = now;
+    const decay = Math.pow(0.995, dt);
+    vx *= decay; vy *= decay;
+    if (Math.hypot(vx, vy) < 0.05 || !live) { inertiaF = 0; return; }
+    sendScroll(vx * dt, vy * dt);
+    inertiaF = requestAnimationFrame(step);
+  };
+  inertiaF = requestAnimationFrame(step);
+}
+function stopInertia() { if (inertiaF) cancelAnimationFrame(inertiaF); inertiaF = 0; }
+
+/* ---------------- top key row ---------------- */
+// esc, tab and arrows stay held while touched. Modifiers: tap = next key, hold = lock.
+// Keyboard button: tap = show or hide, hold = switch keyboard.
+const pressing = new Map();
+const kbBtn = bar.querySelector('[data-act="kb"]');
+function keyDown(el, id) {
+  const a = { el, long: false, t: 0 };
+  pressing.set(id, a);
+  el.classList.add('down');
+  const { mod, key, act } = el.dataset;
+  if (mod) a.t = setTimeout(() => { a.long = true; setMod(mod, 2); buzz(20); }, 450);
+  else if (key) { send({ t: 'kd', k: key }); tbHold(key); buzz(5); }
+  else if (act === 'kb') a.t = setTimeout(() => { a.long = true; el.classList.add('armed'); buzz(20); }, 450);
+}
+function keyUp(id) {
+  const a = pressing.get(id);
+  if (!a) return;
+  pressing.delete(id);
+  clearTimeout(a.t); a.el.classList.remove('down', 'armed');
+  const { mod, key, act } = a.el.dataset;
+  if (mod) { if (!a.long) { setMod(mod, mods[mod] ? 0 : 1); buzz(6); } }
+  else if (key) { send({ t: 'ku', k: key }); tbRelease(key); consumeMods(); }
+  else if (act === 'kb') { if (a.long) useKeyboard(isPP() ? 'phone' : 'pp'); else toggleKeyboard(); }
+}
+bar.addEventListener('touchstart', e => {
+  e.preventDefault();  // keeps the phone keyboard open
+  for (const t of e.changedTouches) {
+    const el = t.target.closest && t.target.closest('.key');
+    if (el) keyDown(el, t.identifier);
+  }
+}, { passive: false });
+const barEnd = e => { e.preventDefault(); for (const t of e.changedTouches) keyUp(t.identifier); };
+bar.addEventListener('touchend', barEnd, { passive: false });
+bar.addEventListener('touchcancel', barEnd, { passive: false });
+bar.addEventListener('mousedown', e => { e.preventDefault(); const el = e.target.closest('.key'); if (el) keyDown(el, 'mouse'); });
+window.addEventListener('mouseup', () => { keyUp('mouse'); pkMouseUp(); });
+
+/* ---------------- phone keyboard -> PC typing ---------------- */
+// A hidden field keeps a few spaces before the cursor so Backspace always works.
+// Each change is replayed on the PC as backspaces + text (autocorrect and swipe typing included).
+const PREFIX = '        ';
+let last = PREFIX, composing = false;
+function resetField() {
+  kb.value = PREFIX; last = PREFIX;
+  try { kb.setSelectionRange(PREFIX.length, PREFIX.length); } catch (_) {}
+}
+function focusKeyboard() { resetField(); try { kb.focus({ preventScroll: true }); } catch (_) { kb.focus(); } syncTyping(); }
+kb.addEventListener('focus', () => { app.classList.add('kb'); kbBtn.classList.add('active'); syncTyping(); });
+kb.addEventListener('blur', () => { app.classList.remove('kb'); if (!pkOpen) kbBtn.classList.remove('active'); setTimeout(syncTyping, 0); });
+kb.addEventListener('compositionstart', () => { composing = true; });
+kb.addEventListener('compositionend', () => { composing = false; });
+kb.addEventListener('input', () => {
+  const v = kb.value;
+  if (v === last) return;
+  let p = 0;
+  const n = Math.min(v.length, last.length);
+  while (p < n && v.charCodeAt(p) === last.charCodeAt(p)) p++;
+  if (p > 0 && last.charCodeAt(p - 1) >= 0xD800 && last.charCodeAt(p - 1) <= 0xDBFF) p--;  // keep emoji whole
+  const removed = Array.from(last.slice(p)).length, added = v.slice(p);
+  last = v;
+  if (removed) { send({ t: 'k', k: 'backspace', n: removed }); tbBackspace(removed); }
+  if (added) { send({ t: 'x', s: added }); tbInsert(added); }
+  if (removed || added) consumeMods();
+  if (!composing && (v.length < PREFIX.length || v.length > 48 || /\s$/.test(v))) resetField();
+});
+const HW_KEYS = { Enter: 'enter', Tab: 'tab', Escape: 'esc', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up',
+                  ArrowDown: 'down', Delete: 'delete', Home: 'home', End: 'end', PageUp: 'pgup', PageDown: 'pgdn' };
+kb.addEventListener('keydown', e => {
+  const k = HW_KEYS[e.key] || (e.keyCode === 13 ? 'enter' : '');
+  if (!k) return;
+  e.preventDefault();
+  send({ t: 'k', k }); tbKey(k); consumeMods();
+  if (!composing) resetField();
+});
+function applyAutocorrect() {
+  const on = !!S.autocorrect;
+  kb.setAttribute('autocorrect', on ? 'on' : 'off');
+  kb.setAttribute('autocapitalize', on ? 'sentences' : 'off');
+  kb.setAttribute('autocomplete', on ? 'on' : 'off');
+  kb.spellcheck = on;
+}
+
+/* ---------------- PhonePad keyboard ---------------- */
+// iPhone-style keyboard. Nothing gets focused, so Safari shows no bar above it.
+// Letters, digits, space, return and delete are real held keys (WASD works); symbols are typed as text.
+const PAGES = {
+  abc: [
+    [...'qwertyuiop'],
+    [0.5, ...'asdfghjkl', 0.5],
+    ['shift', 0.15, ...'zxcvbnm', 0.15, 'bksp'],
+    ['go:num', 'globe', 'space', 'enter'],
+  ],
+  num: [
+    [...'1234567890'],
+    ['-', '/', ':', ';', '(', ')', '$', '&', '@', '"'],
+    ['go:sym', 0.15, '.', ',', '?', '!', "'", 0.15, 'bksp'],
+    ['go:abc', 'globe', 'space', 'enter'],
+  ],
+  sym: [
+    ['[', ']', '{', '}', '#', '%', '^', '*', '+', '='],
+    ['_', '\\', '|', '~', '<', '>', '€', '£', '¥', '•'],
+    ['go:num', 0.15, '.', ',', '?', '!', "'", 0.15, 'bksp'],
+    ['go:abc', 'globe', 'space', 'enter'],
+  ],
+};
+const PK_LABELS = { 'go:num': '123', 'go:abc': 'ABC', 'go:sym': '#+=', space: 'space', enter: 'return' };
+const PK_NAMES = { shift: 'Shift', bksp: 'Delete', globe: `Switch to the ${PHONE_KB} keyboard` };
+const PK_ICONS = {
+  shift: '<svg class="shift-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.4 3.8 11.6h4.6v5.9h7.2v-5.9h4.6z"/><rect x="8.4" y="19.6" width="7.2" height="1.9" rx=".6" fill="currentColor" stroke="none"/></svg>',
+  bksp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M8.6 5.5h11a1.6 1.6 0 0 1 1.6 1.6v9.8a1.6 1.6 0 0 1-1.6 1.6h-11L2.8 12z"/><path d="m11.6 9.3 5.4 5.4m0-5.4-5.4 5.4"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.3 2.4 3.5 5.3 3.5 8.6s-1.2 6.2-3.5 8.6M12 3.4C9.7 5.8 8.5 8.7 8.5 12s1.2 6.2 3.5 8.6"/></svg>',
+};
+const PK_HELD = { space: 'space', enter: 'enter', bksp: 'backspace' };
+const isRealKey = k => /^[a-z0-9]$/.test(k);
+let pkPage = 'abc', pkOpen = false;
+const pkTouch = new Map(), balloons = new Map();
+
+function pkFlex(name, row, page) {
+  if (typeof name === 'number') return name;                     // gap
+  if (row === 3) return name === 'space' ? 5 : name === 'enter' ? 2.5 : 1.25;
+  if (row === 2) return name.length > 1 ? 1.35 : page === 'abc' ? 1 : 1.4;
+  return 1;
+}
+function buildPK() {
+  pk.innerHTML = PAGES[pkPage].map((row, r) => '<div class="pk-row">' + row.map(name => {
+    const f = pkFlex(name, r, pkPage);
+    if (typeof name === 'number') return `<i style="flex:${f} 1 0"></i>`;
+    const fn = name.length > 1 && name !== 'space';
+    const label = PK_ICONS[name] || esc(PK_LABELS[name] || name);
+    const aria = PK_NAMES[name] ? ` role="button" aria-label="${esc(PK_NAMES[name])}"` : '';
+    return `<div class="pk-key${fn ? ' fn' : ''}${name === 'space' ? ' space' : ''}" data-k="${esc(name)}"${aria} style="flex:${f} 1 0">${label}</div>`;
+  }).join('') + '</div>').join('');
+  renderPK();
+}
+function renderPK() {
+  const up = mods.shift > 0;
+  for (const el of pk.querySelectorAll('.pk-key')) {
+    const k = el.dataset.k;
+    if (k.length === 1 && k >= 'a' && k <= 'z') el.textContent = up ? k.toUpperCase() : k;
+    else if (k === 'shift') { el.classList.toggle('on', up); el.classList.toggle('lock', mods.shift === 2); }
+  }
+}
+function setPage(p) {
+  if (p !== 'abc' && mods.shift) { fingerMods.delete('shift'); setMod('shift', 0); }  // numbers never get shifted
+  pkPage = p; buildPK();
+}
+function pkKeyAt(x, y) {  // the nearest key, so the small gaps between keys still count
+  let best = null, bd = Infinity;
+  for (const el of pk.querySelectorAll('.pk-key')) {
+    const r = el.getBoundingClientRect();
+    const dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
+    const d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = el; }
+  }
+  return best;
+}
+function showBalloon(el) {  // the enlarged key above your finger
+  hideBalloon(el);
+  const pr = pk.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const kx = r.left - pr.left, ky = r.top - pr.top, kw = r.width, kh = r.height;
+  const hw = kw + 18, hh = kh + 6;
+  const left = Math.min(Math.max(kx + kw / 2 - hw / 2, 0), pr.width - hw);
+  const b = document.createElement('div');
+  b.className = 'balloon';
+  b.style.cssText = `left:${left}px;top:${ky - hh}px;width:${hw}px;height:${hh + kh}px`;
+  b.innerHTML = `<i style="left:${kx - left}px;width:${kw}px;top:${hh - 8}px;height:${kh + 8}px"></i><b style="height:${hh}px">${esc(el.textContent)}</b>`;
+  pk.appendChild(b); balloons.set(el, b);
+}
+function hideBalloon(el) { const b = balloons.get(el); if (b) { b.remove(); balloons.delete(el); } }
+
+let shiftTapAt = 0, shiftUsed = false, shiftWas = 0;
+function shiftDown() {
+  shiftUsed = false; shiftWas = mods.shift;
+  if (mods.shift === 0) { fingerMods.add('shift'); setMod('shift', 1); }
+  else if (mods.shift === 1 && performance.now() - shiftTapAt < 350) setMod('shift', 2);  // double tap: caps lock
+  else setMod('shift', 0);
+}
+function shiftUp() {
+  fingerMods.delete('shift');
+  if (shiftWas !== 0) return;
+  if (shiftUsed) setMod('shift', 0);         // held while typing: let go together with the finger
+  else shiftTapAt = performance.now();       // tapped: stays on for the next key
+}
+function pkDown(el) {
+  const k = el.dataset.k;
+  buzz(4);
+  if (k === 'shift') return shiftDown();
+  if (fingerMods.has('shift')) shiftUsed = true;
+  el.classList.add('down');
+  if (k.startsWith('go:')) return setPage(k.slice(3));
+  if (k === 'globe') return;
+  if (PK_HELD[k]) { send({ t: 'kd', k: PK_HELD[k] }); return tbHold(PK_HELD[k]); }
+  showBalloon(el);
+  if (isRealKey(k)) { send({ t: 'kd', k }); tbHold(k, mods.shift > 0); }
+  else { send({ t: 'x', s: k }); tbInsert(k); }
+}
+function pkUp(el) {
+  const k = el.dataset.k;
+  el.classList.remove('down'); hideBalloon(el);
+  if (k === 'shift') return shiftUp();
+  if (k.startsWith('go:')) return;
+  if (k === 'globe') return useKeyboard('phone');
+  if (PK_HELD[k]) { send({ t: 'ku', k: PK_HELD[k] }); tbRelease(PK_HELD[k]); }
+  else if (isRealKey(k)) { send({ t: 'ku', k }); tbRelease(k); }
+  consumeMods();
+  if (k === 'space' && pkPage !== 'abc') setPage('abc');   // like the iPhone: back to letters after a space
+}
+pk.addEventListener('touchstart', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    const el = pkKeyAt(t.clientX, t.clientY);
+    if (el) { pkTouch.set(t.identifier, el); pkDown(el); }
+  }
+}, { passive: false });
+const pkEnd = e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    const el = pkTouch.get(t.identifier);
+    if (el) { pkTouch.delete(t.identifier); pkUp(el); }
+  }
+};
+pk.addEventListener('touchend', pkEnd, { passive: false });
+pk.addEventListener('touchcancel', pkEnd, { passive: false });
+pk.addEventListener('mousedown', e => {
+  e.preventDefault();
+  const el = pkKeyAt(e.clientX, e.clientY);
+  if (el) { pkTouch.set('mouse', el); pkDown(el); }
+});
+function pkMouseUp() { const el = pkTouch.get('mouse'); if (el) { pkTouch.delete('mouse'); pkUp(el); } }
+function releasePK() {  // let go of every key a finger is holding (keyboard hidden, app in background)
+  for (const el of pkTouch.values()) {
+    const k = el.dataset.k;
+    el.classList.remove('down'); hideBalloon(el);
+    if (PK_HELD[k]) send({ t: 'ku', k: PK_HELD[k] }); else if (isRealKey(k)) send({ t: 'ku', k });
+  }
+  pkTouch.clear(); fingerMods.delete('shift'); tbRelease();
+}
+function showPK() {
+  if (document.activeElement === kb) kb.blur();
+  pkOpen = true; pk.hidden = false; kbBtn.classList.add('active'); syncTyping();
+}
+function hidePK() {
+  releasePK();
+  pkOpen = false; pk.hidden = true;
+  if (document.activeElement !== kb) kbBtn.classList.remove('active');
+  syncTyping();
+}
+
+/* ---------------- typing box ---------------- */
+// A copy of what was typed from the phone (the PC's text field can't be read).
+// Resets when the cursor may have moved elsewhere: return, clicks, shortcuts, up and down.
+const tb = $('#tb'), tbText = $('#tb-text'), tbStr = $('#tb-str'), tbCaret = $('#tb-caret');
+const TB_MAX = 400;
+let T = [], caret = 0, tbOff = [0], blinkT = 0, tbRep = null;
+let REP = [0.5, 0.033];   // the PC's key repeat (delay, interval in seconds); the PC sends its own
+const shortcutHeld = () => mods.ctrl > 0 || mods.alt > 0 || mods.win > 0;
+function tbClear() { tbRelease(); if (T.length || caret) { T = []; caret = 0; renderTB(); } }
+function tbInsert(s) {
+  if (shortcutHeld() || /[\n\r\t]/.test(s)) return tbClear();
+  const cps = Array.from(s);
+  T.splice(caret, 0, ...cps); caret += cps.length;
+  if (T.length > TB_MAX) { const cut = T.length - TB_MAX; T.splice(0, cut); caret = Math.max(0, caret - cut); }
+  renderTB();
+}
+function tbBackspace(n) {
+  if (shortcutHeld()) return tbClear();          // ctrl+backspace deletes a whole word
+  const k = Math.min(n, caret);
+  if (k) { T.splice(caret - k, k); caret -= k; renderTB(); }
+}
+function tbKey(k, upper) {  // one key reaching the PC, and what it does to the text there
+  if (k.length === 1) return tbInsert(upper ? k.toUpperCase() : k);
+  if (k === 'space') return tbInsert(' ');
+  if (k === 'backspace') return tbBackspace(1);
+  if (shortcutHeld() || (mods.shift > 0 && (k === 'left' || k === 'right'))) return tbClear();  // selecting, jumping words
+  if (k === 'delete') { if (caret < T.length) { T.splice(caret, 1); renderTB(); } return; }
+  if (k === 'left') { if (caret > 0) { caret--; renderTB(); } else tbClear(); return; }
+  if (k === 'right') { if (caret < T.length) { caret++; renderTB(); } return; }
+  tbClear();                                     // return, tab, esc, up, down...
+}
+function tbHold(k, upper) {  // a key held down repeats on the PC, so it repeats here too
+  tbRelease();
+  tbKey(k, upper);
+  const rep = { k, t: 0 };
+  const tick = () => { tbKey(k, upper); rep.t = setTimeout(tick, REP[1] * 1000); };
+  rep.t = setTimeout(tick, REP[0] * 1000);
+  tbRep = rep;
+}
+function tbRelease(k) { if (tbRep && (k === undefined || tbRep.k === k)) { clearTimeout(tbRep.t); tbRep = null; } }
+function tbX(i) {  // screen x of the gap before character i
+  const node = tbStr.firstChild;
+  if (!node || !T.length) return tbStr.getBoundingClientRect().left;
+  const r = document.createRange();
+  if (i <= 0) { r.setStart(node, 0); r.setEnd(node, tbOff[1]); return r.getBoundingClientRect().left; }
+  r.setStart(node, tbOff[i - 1]); r.setEnd(node, tbOff[i]);
+  return r.getBoundingClientRect().right;
+}
+function tbIndexAt(x) {
+  let lo = 0, hi = T.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (tbX(mid) < x) lo = mid + 1; else hi = mid; }
+  if (lo > 0 && Math.abs(tbX(lo - 1) - x) <= Math.abs(tbX(lo) - x)) lo--;
+  return lo;
+}
+function renderTB() {
+  const s = T.join('');
+  if (tbStr.textContent !== s) tbStr.textContent = s;
+  tbOff = [0];
+  for (const ch of T) tbOff.push(tbOff[tbOff.length - 1] + ch.length);
+  app.classList.toggle('has-text', T.length > 0);                 // the box shows up once you type
+  if (!app.classList.contains('typing') || !S.preview || !T.length) return;   // placed when it's shown
+  const box = tbText.getBoundingClientRect();
+  const cx = tbX(caret) - box.left + tbText.scrollLeft;          // the cursor, in the box's own coordinates
+  const m = 24;
+  if (cx - tbText.scrollLeft > box.width - m) tbText.scrollLeft = cx - box.width + m;
+  else if (cx - tbText.scrollLeft < m) tbText.scrollLeft = Math.max(0, cx - m);
+  tbText.classList.toggle('scrolled', tbText.scrollLeft > 0);
+  tbCaret.style.transform = `translateX(${cx}px)`;
+  tbCaret.classList.remove('blink');                              // solid while you type, then it blinks
+  clearTimeout(blinkT); blinkT = setTimeout(() => tbCaret.classList.add('blink'), 600);
+}
+function tbPoint(x) {  // move the PC's cursor to the character under your finger, with arrow keys
+  if (!T.length) return;
+  const i = tbIndexAt(x), d = i - caret;
+  if (!d) return;
+  tbRelease();
+  for (const m in mods) if (mods[m]) setMod(m, 0);   // plain arrows: no selecting, no word jumps
+  send({ t: 'k', k: d < 0 ? 'left' : 'right', n: Math.abs(d) });
+  caret = i; renderTB(); buzz(3);
+}
+tb.addEventListener('touchstart', e => { e.preventDefault(); tbPoint(e.changedTouches[0].clientX); }, { passive: false });
+tb.addEventListener('touchmove', e => { e.preventDefault(); tbPoint(e.changedTouches[0].clientX); }, { passive: false });
+tb.addEventListener('touchend', e => e.preventDefault(), { passive: false });
+let tbMouse = false;
+tb.addEventListener('mousedown', e => { e.preventDefault(); tbMouse = true; tbPoint(e.clientX); });
+window.addEventListener('mousemove', e => { if (tbMouse) tbPoint(e.clientX); });
+window.addEventListener('mouseup', () => { tbMouse = false; });
+function syncTyping() {
+  app.classList.toggle('typing', keyboardOpen());
+  app.classList.toggle('preview', !!S.preview);
+  renderTB();
+}
+
+/* ---------------- which keyboard ---------------- */
+const isPP = () => S.keyboard !== 'phone';
+function keyboardOpen() { return pkOpen || document.activeElement === kb; }
+function openKeyboard() { if (isPP()) showPK(); else focusKeyboard(); }
+function closeKeyboard() { hidePK(); if (document.activeElement === kb) kb.blur(); syncTyping(); }
+function toggleKeyboard() { if (keyboardOpen()) closeKeyboard(); else openKeyboard(); }
+function useKeyboard(type) { S.keyboard = type; saveSettings(); closeKeyboard(); openKeyboard(); }
+
+/* ---------------- layout: trackpad fills what the keyboard leaves ---------------- */
+function fit() {
+  const vv = window.visualViewport;
+  app.style.height = (vv ? vv.height : window.innerHeight) + 'px';
+  app.style.transform = vv && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
+  padRect = pad.getBoundingClientRect();
+  if (S.screen) updateViewSoon();
+}
+// Whenever the trackpad changes size (keyboard shown or hidden, phone turned), ask for pictures that fit it.
+if (window.ResizeObserver) new ResizeObserver(() => { padRect = pad.getBoundingClientRect(); if (S.screen) updateViewSoon(); }).observe(pad);
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', fit);
+  visualViewport.addEventListener('scroll', fit);
+}
+window.addEventListener('resize', fit);
+
+/* ---------------- settings sheet ---------------- */
+const sheet = $('#sheet');
+let keyboardWasOpen = false;
+const gear = $('#gear');
+gear.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+gear.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); openSheet(); }, { passive: false });
+gear.addEventListener('click', openSheet);
+function openSheet() {
+  keyboardWasOpen = keyboardOpen();
+  for (const k of ['speed', 'scroll']) $('#s-' + k).value = S[k];
+  for (const k of ['natural', 'tapDrag', 'haptics', 'autocorrect', 'screen', 'preview']) $('#s-' + k).checked = !!S[k];
+  renderZoom(); renderKbSeg();
+  sheet.hidden = false;
+}
+function renderZoom() {
+  $('#row-zoom').hidden = !S.screen;
+  for (const b of $('#zoom-seg').children) b.classList.toggle('on', +b.dataset.z === S.zoom);
+}
+function renderKbSeg() {
+  for (const b of $('#kb-seg').children) b.classList.toggle('on', (b.dataset.v === 'pp') === isPP());
+  $('#row-autocorrect').hidden = isPP();
+}
+sheet.addEventListener('input', e => {
+  const k = e.target.id.slice(2);
+  if (!(k in DEF)) return;
+  S[k] = e.target.type === 'checkbox' ? e.target.checked : parseFloat(e.target.value);
+  saveSettings();
+  if (k === 'screen') { renderZoom(); updateView(); }
+  if (k === 'preview') syncTyping();
+});
+$('#zoom-seg').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  S.zoom = +b.dataset.z; saveSettings(); renderZoom(); updateView();
+});
+$('#kb-seg').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  S.keyboard = b.dataset.v; saveSettings(); renderKbSeg();
+});
+$('#done').addEventListener('click', () => {
+  sheet.hidden = true; applyAutocorrect();
+  closeKeyboard();
+  if (keyboardWasOpen) openKeyboard();
+});
+
+/* ---------------- start ---------------- */
+const start = $('#start');
+if (!token) $('#start-msg').textContent = 'Scan the QR code on your PC to pair';
+if (switchedHere) {
+  const note = $('#start-note');
+  note.textContent = `Now on ${viaTailscale ? 'Tailscale' : 'Wi-Fi'}. Add this page to your Home Screen to keep this link.`;
+  note.hidden = false;
+}
+start.addEventListener('click', () => { start.hidden = true; fit(); openKeyboard(); });
+
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {           // phone locked or app switched: let go of everything on the PC
+    send({ t: 'r' });
+    for (const m in mods) mods[m] = 0;
+    fingerMods.clear(); pkTouch.clear(); tbRelease();
+    for (const b of balloons.values()) b.remove();
+    balloons.clear();
+    pk.querySelectorAll('.down').forEach(el => el.classList.remove('down'));
+    renderMods(); held = false; clearTimeout(heldT); stopInertia(); fingers.clear(); g = null; drawDots();
+    updateView();                  // and stop sending pictures while nobody looks
+  } else if (!live) { tries = 0; connect(); }
+  else updateView();
+});
+
+if (S.keyboard !== 'pp') S.keyboard = 'phone';
+buildPK(); applyAutocorrect(); renderMods(); renderRoute(); renderKbSeg(); syncTyping(); fit(); updateView(); connect();
+})();
+</script>
+</body>
+</html>
